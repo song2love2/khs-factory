@@ -59,6 +59,17 @@ def queue_types():
     return m
 
 
+def uhash(u):
+    """남의 아이디를 공개 저장소에 그대로 남기지 않는다(12-31). 하루 1회 답글 확인용."""
+    import hashlib
+    return hashlib.sha256(('khs:' + (u or '')).encode()).hexdigest()[:16]
+
+
+def seen(user, text):
+    """깃허브 실행 화면은 공개라 아이디·댓글을 찍지 않는다. 내 컴퓨터에서 돌릴 때만 보임."""
+    return '(가림)' if os.environ.get('GITHUB_ACTIONS') else f'@{user} 「{one_line(text, 40)}」'
+
+
 def one_line(s, n=120):
     s = ' '.join((s or '').split())
     return s if len(s) <= n else s[:n] + '…'
@@ -141,7 +152,7 @@ def main():
             # 🟢 — 제한 확인
             skip = None
             if (now - ts).total_seconds() > STALE_H * 3600: skip = f'{STALE_H}시간 지난 댓글'
-            elif st['user_last'].get(user) == today: skip = '같은 사용자 오늘 이미 답함'
+            elif st['user_last'].get(uhash(user)) == today: skip = '같은 사용자 오늘 이미 답함'
             elif st['post_count'].get(pid, 0) >= MAX_PER_POST: skip = f'게시물 상한 {MAX_PER_POST}'
             if not skip and sent >= MAX_PER_RUN:
                 continue  # 실행당 상한 → 기록 안 하고 다음 실행으로 넘김
@@ -165,15 +176,15 @@ def main():
                 continue  # handled 에 안 넣음 → 다음 실행에 재시도
             sent += 1
             st['handled'][cid] = {'at': run_at, 'action': 'replied', 'tpl': tid, 'reply_id': rid}
-            st['user_last'][user] = today
+            st['user_last'][uhash(user)] = today
             st['post_count'][pid] = st['post_count'].get(pid, 0) + 1
             st['post_tpl'].setdefault(pid, []).append(tid)
             st['recent_tpl'] = (st['recent_tpl'] + [tid])[-RECENT_N:]
             log.append([run_at, pid, qid, cid, user, cls, cat, one_line(text), tid, reply, 'replied' if not dry else 'dry'])
-            print(f'🟢 @{user} 「{one_line(text, 40)}」 → {reply}')
+            print(f'🟢 {seen(user, text)} → {reply}')
 
     for r in esc:
-        print(f'{ICON[r["cls"]]} @{r["user"]} 「{one_line(r["text"], 40)}」 [{r["cat"]}]')
+        print(f'{ICON[r["cls"]]} {seen(r["user"], r["text"])} [{r["cat"]}]')
     append_escalation(d, esc)
     append_log(d, log)
     save_state(d, st)

@@ -2,3 +2,11 @@
 _probe.jpg
 __pycache__/
 _dryrun/
+# 12-31 보안: 남의 아이디·댓글이 든 기록은 공개하지 않음
+reports/replies_log.csv
+reports/replies_escalation.md
+*.xlsx
+*.xls
+*.hwp
+*.pdf
+*.zip
